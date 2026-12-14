@@ -1,5 +1,5 @@
 /* One complete, versioned app shell. Never cache authentication or API replies. */
-const CACHE='badminton-test-offline-20261214-v2';
+const CACHE='badminton-test-offline-20261214-v3';
 const FILES=['./index.html','./offline.js','./statistics-delete.js','./round-tips.js','./group-rename.js','./sync-v2.js','./group-players.js','./flag-visibility.js','./player-visibility.js','./player-motion.js','./shuttle-motion.js','./rotation-two-one.js','./results-v1.js','./statistics-ui.js','./daily-pdf.js','./daily-diploma.js','./diploma-template.png','./qr-local.js','./manifest.webmanifest','./icon-192.png','./icon-512.png','./bana.jpg','./nat.png',
  './spelare_kvinna_bla_bak.png','./spelare_kvinna_bla_bak_blond.png','./spelare_kvinna_bla_fram.png','./spelare_kvinna_rod_bak.png','./spelare_kvinna_rod_fram.png','./spelare_kvinna_rod_fram_blond.png','./spelare_man_bla_bak.png','./spelare_man_bla_bak_variant2.png','./spelare_man_bla_fram.png','./spelare_man_rod_bak.png','./spelare_man_rod_fram.png','./spelare_man_rod_fram_variant2.png'];
 const shell=new URL('./index.html',self.registration.scope).href;
