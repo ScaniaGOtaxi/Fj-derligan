@@ -125,6 +125,7 @@
   }
   for(const [number,scores] of Object.entries(game.scores)){
    if(game.existing){
+    if(!game.dirty?.includes(Number(number)))continue;
     const rows=await post('rpc/get_badminton_admin_scores',{p_session_id:game.id,p_round_number:Number(number)},'return=representation'),remote=scoreFromRows(rows),baseline=game.baseline[number];
     if(sameScore(scores,baseline))continue;
     if(!sameScore(remote,scores)&&(!baseline||!sameScore(remote,baseline)))throw Error('Poängen för runda '+number+' har ändrats i molnet eller saknar jämförelsekopia. Ingen poäng skrivs över.');
@@ -202,8 +203,8 @@
   },
   rememberGroups(owner,groups){if(!owner)return;if(cache.owner!==owner)cache={owner,groups:[]};cache.groups=groups.map(g=>({...g,members:cache.groups.find(old=>old.id===g.id)?.members||[]}));saveCache();render();},
   rememberMembers(owner,id,members){if(cache.owner!==owner)return;const group=cache.groups.find(g=>g.id===id);if(group){group.members=clone(members);saveCache();render();}},
-  baseline(session,round,rows){const all=read('badmintonOfflineScoreBaseline',{});all[session]??={};all[session][round]=scoreFromRows(rows);try{bmStorage.setItem('badmintonOfflineScoreBaseline',JSON.stringify(all));}catch{storageError();}},
-  scoresEdited(round,values,enabled){const game=current();if(!state.mode||!game||game.finished)return;game.scores[round]={enabled,values:clone(values)};game.synced=false;save();render();},
+  baseline(session,round,rows){const all=read('badmintonOfflineScoreBaseline',{}),value=scoreFromRows(rows);all[session]??={};all[session][round]=value;try{bmStorage.setItem('badmintonOfflineScoreBaseline',JSON.stringify(all));}catch{storageError();}const game=current();if(state.mode&&game?.existing&&game.id===session){game.baseline[round]=value;save();}},
+  scoresEdited(round,values,enabled){const game=current();if(!state.mode||!game||game.finished)return;game.scores[round]={enabled,values:clone(values)};game.dirty??=[];if(!game.dirty.includes(round))game.dirty.push(round);game.synced=false;save();render();},
   score(round,court){return state.mode?current()?.scores[round]?.values[court]:null;},
   storageError
  };

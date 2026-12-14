@@ -3685,7 +3685,7 @@ window.addEventListener('focus',updateSelectedCount);
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./service-worker.js?v=offline-20261214').catch(console.error);
+    navigator.serviceWorker.register('./service-worker.js?v=offline-20261214-v2').catch(console.error);
   });
 }
 </script>
@@ -4633,6 +4633,7 @@ window.badmintonConfirmActiveGame=function(name){
   clearTimeout(scoreSaveTimer);scoreSaveTimer=null;if(scoreWriting)return;scoreWriting=true;
   try{while(pendingScores.size){const [key,payload]=pendingScores.entries().next().value;pendingScores.delete(key);scoreWritingKey=key;
    try{await window.badmintonCloudRequest('/rest/v1/rpc/set_badminton_live_scores',{method:'POST',body:JSON.stringify(payload),keepalive:true});
+    window.badmintonOffline?.baseline(payload.p_session_id,payload.p_round_number,Object.entries(payload.p_scores).map(([court,v])=>({court_number:Number(court),red:v.red,blue:v.blue,enabled:payload.p_enabled})));
     failedScores.delete(key);if(!pendingScores.size&&!failedScores.size)window.badmintonSyncStatus('scores','✅ Poäng sparade i Supabase.');
    }catch(e){failedScores.set(key,payload);window.badmintonSyncStatus('scores','❌ Poäng kunde inte sparas: '+e.message);}
   }}finally{scoreWriting=false;scoreWritingKey=null;}

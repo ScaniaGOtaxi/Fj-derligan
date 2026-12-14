@@ -77,6 +77,9 @@ async function sync(p){await p.waitForFunction(()=>!document.getElementById('bmO
   const live=await online.newPage();live.on('pageerror',e=>errors.push(e.message));await live.goto(base,{waitUntil:'networkidle'});await ready(live);
   await live.waitForFunction(()=>!!badmintonCloudContext()?.sessionId);
   await live.waitForFunction(()=>JSON.parse(bmStorage.getItem('badmintonOfflineScoreBaseline')||'{}')[badmintonCloudContext()?.sessionId]?.[1]);
+  await live.evaluate(()=>badmintonV14ShowTab('play'));
+  await live.locator('#gameView .bmScoreLayer').first().locator('[data-team="0"][data-delta="1"]').click();
+  await live.waitForFunction(()=>JSON.parse(bmStorage.getItem('badmintonOfflineScoreBaseline')||'{}')[badmintonCloudContext()?.sessionId]?.[1]?.values[1]?.red===2);
   const before=db.scoreCalls,postsBefore=db.sessionPosts;
   await online.setOffline(true);await live.waitForFunction(()=>badmintonOffline.mode&&!!badmintonOffline.game);await live.evaluate(()=>badmintonV14ShowTab('play'));
   await live.locator('#gameView .bmScoreLayer').first().locator('[data-team="0"][data-delta="1"]').click();
@@ -84,8 +87,8 @@ async function sync(p){await p.waitForFunction(()=>!document.getElementById('bmO
   assert.equal(await live.evaluate(()=>badmintonOffline.game.id),fixture.id);
   db.scores.find(s=>s.p_round_number===1).p_scores[1].red=9;
   await online.setOffline(false);await sync(live);assert.equal(db.scoreCalls,before);assert.equal(db.sessions[0].status,'active');assert.match(await live.locator('#bmOfflineStatus').textContent(),/ändrats i molnet/);
-  db.scores.find(s=>s.p_round_number===1).p_scores[1].red=1;await sync(live);
-  assert(await live.evaluate(()=>badmintonOffline.game.synced));assert.equal(db.scores.find(s=>s.p_round_number===1).p_scores[1].red,2);assert.equal(db.sessionPosts,postsBefore);await online.close();
+  db.scores.find(s=>s.p_round_number===1).p_scores[1].red=2;await sync(live);
+  assert(await live.evaluate(()=>badmintonOffline.game.synced));assert.equal(db.scores.find(s=>s.p_round_number===1).p_scores[1].red,3);assert.equal(db.sessionPosts,postsBefore);await online.close();
   console.log('PASS ongoing cloud game continues offline on same ID, conflict stops overwrite, safe retry syncs partial completed game.');
   // No login is needed for a fully local game. OFF still respects rest fairness.
   const guest=await browser.newContext({viewport:{width:390,height:844}});await guest.route('https://**/*',r=>r.abort());
