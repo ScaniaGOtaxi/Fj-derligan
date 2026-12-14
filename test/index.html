@@ -543,14 +543,14 @@ html.bmSkipSplash #appSplash{display:none}
 <script>if(new URLSearchParams(location.hash.slice(1)).has('live'))document.documentElement.classList.add('viewer-mode');</script>
 <style>.viewer-mode body > :not(#badmintonViewer):not(script){display:none!important}.viewer-mode #badmintonViewer{display:block!important}</style>
 <style id="signed-in-navigation">
-html:not(.bmAdminSignedIn) #v14Nav [data-tab]:not([data-tab="overview"]):not([data-tab="help"]),
-html:not(.bmAdminSignedIn) #v14Sections>.v14Section:not(#v14-overview):not(#v14-help),
-html:not(.bmAdminSignedIn) #gameView,
-html:not(.bmAdminSignedIn) #setupView,
-html:not(.bmAdminSignedIn) #playMode,
-html:not(.bmAdminSignedIn) #statsPanel,
-html:not(.bmAdminSignedIn) #liveSharePanel,
-html:not(.bmAdminSignedIn) #cloudAdminPanel{display:none!important}
+html:not(.bmAdminSignedIn):not(.bmOfflineMode) #v14Nav [data-tab]:not([data-tab="overview"]):not([data-tab="help"]),
+html:not(.bmAdminSignedIn):not(.bmOfflineMode) #v14Sections>.v14Section:not(#v14-overview):not(#v14-help),
+html:not(.bmAdminSignedIn):not(.bmOfflineMode) #gameView,
+html:not(.bmAdminSignedIn):not(.bmOfflineMode) #setupView,
+html:not(.bmAdminSignedIn):not(.bmOfflineMode) #playMode,
+html:not(.bmAdminSignedIn):not(.bmOfflineMode) #statsPanel,
+html:not(.bmAdminSignedIn):not(.bmOfflineMode) #liveSharePanel,
+html:not(.bmAdminSignedIn):not(.bmOfflineMode) #cloudAdminPanel{display:none!important}
 </style>
 <style id="v14-theme">
 :root{color-scheme:dark}body{background:#0d131a;color:#edf3f9}#cloudTestPanel{max-width:960px!important;background:transparent!important;border:0!important;padding:12px 16px!important;margin:14px auto!important;box-shadow:none!important}#cloudTestPanel h2{font-size:clamp(25px,4vw,34px)!important;letter-spacing:-.6px;margin-bottom:6px!important}#cloudTestPanel button{border:1px solid #556778;border-radius:12px;padding:12px 16px;font-size:14px}#cloudTestPanel button:not(.secondary){background:#248647}#cloudTestPanel button.secondary{background:#263443}#cloudTestPanel input,#cloudTestPanel select{background:#111b25;border:1px solid #465869;border-radius:11px;min-height:44px;font-size:15px}#cloudTestPanel .cloudRow{gap:10px;margin:12px 0}#cloudStatus,#cloudSessionStatus{padding:12px 14px;border-radius:12px;background:#152535;border-left:3px solid #63b3ef;color:#d7e8f6!important;line-height:1.5}#cloudGroups,#cloudPlayers{line-height:2.05}#cloudTestPanel .card{background:#17232e;border:1px solid #304354;border-radius:16px;padding:16px}#v14Nav{display:flex;gap:8px;overflow-x:auto;padding:5px 0 12px;scrollbar-width:thin}#v14Nav button{white-space:nowrap;background:#1a2937!important;color:#cbd8e4;border:1px solid #35485a!important;border-radius:12px;font-weight:700}#v14Nav button.active{background:#276d4b!important;border-color:#6ddaa1!important;color:#fff}#v14Sections{min-height:210px}.v14Section{display:none;animation:v14fade .15s ease}.v14Section.active{display:block}.v14Section h3{font-size:20px;margin:5px 0 12px}.v14Intro{color:#aebdcb;font-size:14px;line-height:1.5;margin:0 0 16px}.v14Box{background:#17232e;border:1px solid #304354;border-radius:17px;padding:18px;margin:12px 0}.v14Box label{font-weight:650}#cloudAdminPanel{margin:0!important}#v14MainHelp{color:#aebdcb;font-size:14px;margin:0 0 14px}#setupView.v14Hidden{display:none!important}#v14RotationNote{padding:12px;border:1px solid #334a5b;background:#14222e;border-radius:12px;color:#c8d9e7}#liveSharePanel{margin:0!important}#cloudStats{max-width:100%;overflow:auto}#v14-stats #statsPanel{display:block!important;margin:0 0 16px;padding:12px;border:1px solid #304354;border-radius:12px;background:#17232e}#v14-stats #statsPanel>h2{font-size:19px;margin:0 0 10px}#v14-stats #statsPanel .topTools{flex-wrap:wrap}@keyframes v14fade{from{opacity:.5}to{opacity:1}}@media(max-width:600px){#cloudTestPanel{padding:10px!important}#cloudTestPanel button{font-size:13px!important;padding:10px 12px!important}#v14Nav button{font-size:12px!important}#cloudTestPanel .cloudRow input{min-width:130px}#cloudTestPanel .v14Box{padding:13px}}
@@ -1180,12 +1180,21 @@ window.badmintonPlayerImage=function(name,team,side,position){
 </div>
 
 </section>
+<script src="offline.js"></script>
 <script>
 (()=>{
 'use strict';
 const base='https://frkhzwutziysnjibaxfa.supabase.co', apiKey='sb_publishable_Ls7ecNqa40yuRE8S1KiNCw_cHq_18Ej';
 let accessToken=null;
-let cloudRole=null;
+let cloudRole=null, cloudUser=null;
+window.badmintonCloudIdentity=()=>cloudRole&&cloudUser?{...cloudUser}:null;
+// Bound every cloud request so a weak connection cannot block local play.
+async function cloudFetch(url,options={}){
+ if(!navigator.onLine){const error=Error('Offline – använd lokalt läge.');error.network=true;throw error;}
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+ try{const response=await fetch(url,{...options,signal:controller.signal});const text=await response.text();return {ok:response.ok,status:response.status,text:async()=>text,json:async()=>JSON.parse(text)};}
+ catch(cause){const error=Error(cause.name==='AbortError'?'Servern svarade inte inom 8 sekunder. Använd lokalt läge.':'Nätverksfel. Använd lokalt läge eller försök igen.');error.network=true;throw error;}finally{clearTimeout(timer);}
+}
 const AUTH_KEY='badmintonV14AuthSession';
 const GROUP_KEY='badmintonV14SelectedGroup';
 const STATE_KEY='badmintonV14GameState';
@@ -1195,15 +1204,15 @@ window.badmintonAuthVersion=()=>authGeneration;
 function storeAuth(data){
  accessToken=data.access_token;refreshToken=data.refresh_token||refreshToken;
  tokenExpiresAt=Date.now()+Math.max(60,Number(data.expires_in||3600)-45)*1000;
- if(refreshToken)bmStorage.setItem(AUTH_KEY,JSON.stringify({access_token:accessToken,refresh_token:refreshToken,expires_at:tokenExpiresAt,email:data.user?.email||JSON.parse(bmStorage.getItem(AUTH_KEY)||'null')?.email||''}));
+ if(refreshToken)bmStorage.setItem(AUTH_KEY,JSON.stringify({access_token:accessToken,refresh_token:refreshToken,expires_at:tokenExpiresAt,user_id:data.user?.id||JSON.parse(bmStorage.getItem(AUTH_KEY)||'null')?.user_id||null,email:data.user?.email||JSON.parse(bmStorage.getItem(AUTH_KEY)||'null')?.email||''}));
 }
 async function refreshAuth(){
  if(!refreshToken)throw Error('Ingen sparad inloggning');
  if(refreshPromise)return refreshPromise;
  const generation=authGeneration;
  refreshPromise=(async()=>{
-  const r=await fetch(base+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:apiKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:refreshToken})});
-  const data=await r.json();if(!r.ok)throw Error(data.msg||data.error_description||'Sessionen har gått ut');if(generation!==authGeneration)throw Error('Inloggningen har avslutats. Logga in igen.');storeAuth(data);return data;
+  const r=await cloudFetch(base+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:apiKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:refreshToken})});
+  const data=await r.json();if(!r.ok){const error=Error(data.msg||data.error_description||'Sessionen har gått ut');error.network=r.status>=500;throw error;}if(generation!==authGeneration)throw Error('Inloggningen har avslutats. Logga in igen.');storeAuth(data);return data;
  })().finally(()=>{refreshPromise=null});
  return refreshPromise;
 }
@@ -1211,16 +1220,18 @@ async function loadGroups(quiet=false){
  if(!accessToken)return;
  if(!quiet)say('Hämtar grupper …');
  const data=await request('/rest/v1/badminton_groups?select=id,name,created_at&order=created_at.desc');
+ window.badmintonOffline?.rememberGroups(cloudUser?.id,data);
  groups.textContent='Grupper i Supabase ('+data.length+'):\n'+data.map(x=>'• '+x.name).join('\n');
  const selected=quiet?(groupSelect.value||bmStorage.getItem(GROUP_KEY)||''):'';
  groupSelect.replaceChildren(new Option('Välj grupp',''));
  data.forEach(g=>groupSelect.add(new Option(g.name,g.id)));
  if(data.some(g=>g.id===selected))groupSelect.value=selected;
  if(!quiet){players.textContent='';groupSelect.dispatchEvent(new Event('change'));}
- resetImport();
+ if(!window.badmintonOffline?.mode)resetImport();
  if(!quiet){say('✅ Databasanslutningen fungerar. Grupperna är hämtade.');window.dispatchEvent(new Event('badminton:groups-loaded'));}
 }
 async function restoreCloudBinding(){
+ if(window.badmintonOffline?.mode)return;
  const saved=JSON.parse(bmStorage.getItem(STATE_KEY)||'null');const binding=saved?.cloud;
  if(!binding||binding.groupId!==groupSelect.value||!Array.isArray(saved.rounds))return;
  try{
@@ -1248,10 +1259,10 @@ async function restoreAuth(){
   const data=await refreshAuth();
   const roles=await request('/rest/v1/badminton_admins?select=role&user_id=eq.'+encodeURIComponent(data.user.id));
   if(!['admin','super_admin'].includes(roles?.[0]?.role))throw Error('Kontot saknar Admin-behörighet');
-  cloudRole=roles[0].role;updateRoleUI();
+  cloudUser={id:data.user.id,email:data.user.email};cloudRole=roles[0].role;updateRoleUI();
   say('✅ Inloggad som '+(cloudRole==='super_admin'?'Super Admin':'Admin')+'! Sessionen återställd.');
   await loadGroups(true);await restoreCloudBinding();
- }catch(err){if(generation!==authGeneration)return;accessToken=null;refreshToken=null;cloudRole=null;updateRoleUI();bmStorage.removeItem(AUTH_KEY);say('Sessionen kunde inte återställas. Logga in igen. '+err.message);}
+ }catch(err){if(generation!==authGeneration)return;if(cloudRole){say('Inloggad, men molnuppgifter kunde inte hämtas: '+err.message);return;}accessToken=null;refreshToken=null;cloudRole=null;cloudUser=null;updateRoleUI();if(!err.network)bmStorage.removeItem(AUTH_KEY);say(err.network?'Molnet kunde inte nås. Välj Spela lokalt / offline. Din sparade inloggning behålls.':'Sessionen kunde inte återställas. Logga in igen. '+err.message);}
 }
 
 const groupCreateRow=document.getElementById('cloudNewGroup').closest('.cloudRow');
@@ -1274,11 +1285,11 @@ async function request(path, options={}){
  if(accessToken && refreshToken && Date.now()>tokenExpiresAt && !path.startsWith('/auth/'))await refreshAuth();
  const headers={'apikey':apiKey,'Content-Type':'application/json',...(accessToken?{'Authorization':'Bearer '+accessToken}:{}),...(options.headers||{})};
  let response;
- try{response=await fetch(base+path,{...options,headers,cache:'no-store'});}catch(e){throw Error('Nätverksfel: '+e.message+'. Öppna gärna HTML-filen via en HTTPS-webbplats om webbläsaren blockerar lokala filer.');}
+ try{response=await cloudFetch(base+path,{...options,headers,cache:'no-store'});}catch(e){throw e;}
  if(generation!==authGeneration)throw Error('Inloggningen har ändrats. Logga in igen.');
  const body=await response.text();let result;try{result=JSON.parse(body)}catch{result=body}
  if(generation!==authGeneration)throw Error('Inloggningen har ändrats. Logga in igen.');
- if(!response.ok){const error=Error((result&&typeof result==='object'&&(result.msg||result.message||result.error_description||result.error))||'HTTP '+response.status);error.code=result?.code;throw error;}
+ if(!response.ok){const error=Error((result&&typeof result==='object'&&(result.msg||result.message||result.error_description||result.error))||'HTTP '+response.status);error.code=result?.code;error.network=response.status>=500;throw error;}
  return result;
 }
 let groupMembershipAvailable=null;
@@ -1287,12 +1298,13 @@ async function fetchGroupMembers(id){
  if(groupMembershipAvailable!==false){
   try{const rows=await request('/rest/v1/rpc/get_badminton_group_players',{method:'POST',body:JSON.stringify({p_group_id:id})});
    if(!Array.isArray(rows))throw Error('Oväntat svar från gruppens spelarregister');
-   groupMembershipAvailable=true;return rows;
+   groupMembershipAvailable=true;window.badmintonOffline?.rememberMembers(cloudUser?.id,id,rows);return rows;
   }catch(e){if(!missingMembershipFunction(e))throw e;groupMembershipAvailable=false;}
  }
  return request('/rest/v1/badminton_players?select=id,name,country_code,second_country_code,player_gender,player_mode&group_id=eq.'+encodeURIComponent(id)+'&order=name.asc');
 }
 function syncGroupPool(id,data){
+ window.badmintonOffline?.rememberMembers(cloudUser?.id,id,data);
  if(groupSelect.value!==id)return;
  if(bmStorage.getItem('badmintonV13OriginalPoolBackup')===null)
   bmStorage.setItem('badmintonV13OriginalPoolBackup',bmStorage.getItem('badmintonPlayerPool')||'[]');
@@ -1325,10 +1337,11 @@ window.badmintonSaveProfile=function(groupId,playerId,values){
  profileQueues.set(queueKey,next);
  return next;
 };
-window.badmintonCloudContext=()=>lastSessionId?{sessionId:lastSessionId,groupId:lastSessionGroupId,finished:closedSessions.has(lastSessionId)}:null;
+window.badmintonCloudContext=()=>window.badmintonOffline?.mode?null:lastSessionId?{sessionId:lastSessionId,groupId:lastSessionGroupId,finished:closedSessions.has(lastSessionId)}:null;
 window.badmintonCloudRequest=request;
 window.badmintonCloudRole=()=>cloudRole;
-window.badmintonScoreSession=()=>lastSessionId;
+window.addEventListener('badminton:offline-exit',()=>{lastSessionId=null;lastSessionGroupId=null;cloudRoundIds.clear();confirmedCompletions.clear();});
+window.badmintonScoreSession=()=>window.badmintonOffline?.mode?(window.badmintonOffline.game?.id||'offline-new'):lastSessionId;
 document.getElementById('cloudLogin').addEventListener('click',async()=>{
  const email=document.getElementById('cloudEmail').value.trim();
  const password=document.getElementById('cloudPassword').value;
@@ -1341,7 +1354,7 @@ document.getElementById('cloudLogin').addEventListener('click',async()=>{
   document.getElementById('cloudPassword').value='';
   const role=await request('/rest/v1/badminton_admins?select=role&user_id=eq.'+encodeURIComponent(login.user.id));
   if(!Array.isArray(role)||!['super_admin','admin'].includes(role[0]?.role)){accessToken=null;refreshToken=null;bmStorage.removeItem(AUTH_KEY);cloudRole=null;updateRoleUI();say('Inloggning lyckades, men kontot saknar Admin-behörighet.');return}
-   cloudRole=role[0].role;updateRoleUI();
+   cloudUser={id:login.user.id,email:login.user.email};cloudRole=role[0].role;updateRoleUI();
    say('✅ Inloggad som '+(cloudRole==='super_admin'?'Super Admin':'Admin')+'! Klicka på ”Hämta grupper”.');
  }catch(e){if(generation!==authGeneration)return;accessToken=null;refreshToken=null;bmStorage.removeItem(AUTH_KEY);cloudRole=null;updateRoleUI();say('❌ Inloggningen misslyckades: '+e.message)}
 });
@@ -1379,7 +1392,7 @@ document.getElementById('cloudCreateGroup').addEventListener('click',async()=>{
 // Clear local credentials immediately; late network responses must not restore them.
 window.badmintonSignOut=async({token=accessToken,revoke=true,message='Utloggad från testpanelen.'}={})=>{
  authGeneration++;
- refreshToken=null;accessToken=null;cloudRole=null;tokenExpiresAt=0;
+ refreshToken=null;accessToken=null;cloudRole=null;cloudUser=null;tokenExpiresAt=0;
  bmStorage.removeItem(AUTH_KEY);bmStorage.removeItem(GROUP_KEY);bmStorage.removeItem(STATE_KEY);bmStorage.removeItem(TAB_KEY);
  updateRoleUI();window.badmintonProfiles.reset();window.badmintonPendingCloud=null;lastSessionGroupId=null;resetImport();importedPlayerIds.clear();lastSessionId=null;cloudRoundIds.clear();
  groups.textContent='';players.textContent='';groupSelect.innerHTML='<option value="">Hämta grupper först</option>';
@@ -1516,9 +1529,10 @@ const sessionStatus=document.getElementById('cloudSessionStatus');
 let lastSessionId=null,lastSessionGroupId=null;
 const closedSessions=new Set(),confirmedCompletions=new Set(),roundWrites=new Map();
 let finishingSession=null,finishPromise=null;
-window.badmintonGameReadOnly=()=>!!(lastSessionId&&(finishingSession===lastSessionId||closedSessions.has(lastSessionId)))||(!lastSessionId&&window.badmintonPendingCloud?.finished===true);
+window.badmintonGameReadOnly=()=>window.badmintonOffline?.mode?!!(window.badmintonOffline.locked||window.badmintonOffline.game?.finished):!!(lastSessionId&&(finishingSession===lastSessionId||closedSessions.has(lastSessionId)))||(!lastSessionId&&window.badmintonPendingCloud?.finished===true);
 function finishStatus(message){const node=document.getElementById('bmFinishGameStatus');if(node){node.textContent=message;node.dataset.sessionId=lastSessionId||'';delete node.dataset.reason;}sessionStatus.textContent=message;}
 function refreshFinishButton(){
+ if(window.badmintonOffline?.mode){window.badmintonOffline.refreshFinish?.();return;}
  const button=document.getElementById('bmFinishGame');if(!button)return;
  const feedback=document.getElementById('bmFinishGameStatus');if(feedback&&feedback.dataset.sessionId!==(lastSessionId||'')){feedback.textContent='';feedback.dataset.sessionId=lastSessionId||'';}
  const closed=closedSessions.has(lastSessionId)||(!lastSessionId&&window.badmintonPendingCloud?.finished===true);
@@ -1613,6 +1627,7 @@ window.addEventListener('badminton:round-changed',refreshFinishButton);
 document.addEventListener('DOMContentLoaded',()=>{document.getElementById('bmFinishGame').onclick=()=>finishGame(false);refreshFinishButton();});
 
 window.addEventListener('badminton:rotation-created', async (event)=>{
+ if(window.badmintonOffline?.mode)return;
  const {courtCount,roundCount,rounds}=event.detail||{};
  const id=groupSelect.value;
  const serial=++rotationSerial;
@@ -1659,6 +1674,7 @@ window.addEventListener('badminton:rotation-created', async (event)=>{
 let liveRoundWanted=null;
 let liveRoundSyncRunning=false,liveRoundRetry=null,liveRoundRetryDelay=1000;
 async function syncLiveRound(){
+ if(window.badmintonOffline?.mode)return;
   if(liveRoundSyncRunning)return;
   liveRoundSyncRunning=true;
   try{
@@ -1712,6 +1728,7 @@ window.addEventListener('badminton:round-changed',event=>{
   void syncLiveRound();
 });
 window.addEventListener('badminton:round-completed',async event=>{
+ if(window.badmintonOffline?.mode)return;
  const number=event.detail?.roundNumber;
  // Immediately mirror completion to a Live & QR window on the same device.
  if(lastSessionId && Number.isInteger(Number(number))){
@@ -1801,6 +1818,7 @@ document.getElementById('cloudResumeSession').addEventListener('click',async()=>
 // Steg 46: Kontrollera aktiv session INNAN ett nytt lokalt schema skapas.
 let cloudNewGameGuardBusy=false;
 window.badmintonV13PrepareNewGame=async function(){
+ if(window.badmintonOffline?.mode)return window.badmintonOffline.prepare();
  if(cloudNewGameGuardBusy || cloudSaveBusy || finishingSession){sessionStatus.textContent='⏳ Vänta tills föregående åtgärd är klar.';return false;}
  if(!accessToken || !groupSelect.value || importedGroupId!==groupSelect.value){
   sessionStatus.textContent='❌ Logga in, välj grupp och hämta gruppens spelare innan du skapar ett molnschema.';
@@ -2058,8 +2076,9 @@ document.getElementById('cloudOverviewRemove').addEventListener('click',()=>chan
 
 groupSelect.addEventListener('change',()=>{players.textContent='';resetImport();if(groupSelect.value)loadPlayers();if(cloudRole==='super_admin')showAdminAssignment()});
 document.getElementById('cloudAddPlayer').addEventListener('click',async()=>{
- if(!accessToken){say('Logga in först.');return}
  const id=groupSelect.value,inp=document.getElementById('cloudNewPlayer'),name=inp.value.trim();
+ if(window.badmintonOffline?.mode){if(name){const field=document.getElementById('newPlayer');field.value=name;addPlayer();inp.value='';}return;}
+ if(!accessToken){say('Logga in först.');return}
  if(!id){say('Välj en grupp först.');return}if(!name){say('Skriv spelarens namn.');return}
  const btn=document.getElementById('cloudAddPlayer');btn.disabled=true;say('Sparar spelare …');
  try{
@@ -2141,6 +2160,7 @@ document.getElementById('cloudAddPlayer').addEventListener('click',async()=>{
 <li>Tryck <b>Skapa spelschema</b>. Om gruppen redan har ett aktivt spel får du välja att behålla det eller avsluta det och skapa ett nytt.</li>
 <li>I spelvyn: starta timern vid behov och tryck <b>Klar</b> när rundan är spelad. Använd <b>Nästa runda</b> för att fortsätta. När alla rundor och poäng är sparade avslutas spelet automatiskt och en popup erbjuder <b>Visa statistik</b> eller <b>Stäng</b>.</li>
 </ol>
+<details open><summary>📱 Spela utan internet</summary><p>Öppna testappen med internet och vänta på <b>Klar för offline</b> under Admin. Hämta gruppens spelare i förväg. Välj sedan <b>Spela lokalt / offline</b>, använd en sparad grupp eller lägg till lokala namn och skapa rotation som vanligt. Rotation, poäng och färdiga rundor sparas på denna enhet och kan fortsätta efter omladdning.</p><p><b>Avsluta lokalt spel</b> innan synkning. När internet återkommer och samma Admin-konto är inloggat synkas avslutade gruppspel. Annars välj <b>Synka avslutade spel</b>. Nya lokala namn utan grupp synkas inte automatiskt. Vid konflikt eller fel behålls kopian lokalt och orsaken visas; inga andra molnspel avslutas automatiskt. Live/QR och molnstatistik kräver internet.</p><p>Exportera en säkerhetskopia före rensning av webbläsardata. Kopian innehåller spel och sparade grupper, aldrig lösenord eller inloggningstoken. På delade enheter kan andra se lokala spel.</p></details>
 <h3>🔐 2. Inloggning och lösenord</h3>
 <p><b>Admin</b> hanterar sina tilldelade grupper. <b>Super Admin</b> hanterar alla grupper och gruppbehörigheter. En vanlig deltagare behöver ingen Admin-inloggning för att öppna en giltig Live-länk.</p>
 <p><b>Logga ut</b> rensar appens sparade inloggning och koppling till den öppna molnrotationen. Molnspelen raderas inte. Övriga öppna flikar på samma webbplats loggas också ut. Om du fortfarande är inloggad vid en vanlig omladdning försöker appen återställa sessionen och molnkopplingen; efter utloggning krävs ny inloggning.</p>
@@ -3454,6 +3474,7 @@ function buildSchedule(){
    window.bmCenteredAlert('Välj mellan 3 och 12 spelare för dagens spel.'); return false;
  }
  const R=+document.getElementById('rounds').value;
+ if(!Number.isInteger(R)||R<1||R>200){window.bmCenteredAlert('Välj ett giltigt antal rundor.');return false;}
  const wantedCourts=+document.getElementById('courts').value;
  try{const preview=window.badmintonRoundPreview,api=window.badmintonTwoOne;const random=preview?.signature===api.signature(players,wantedCourts,window.badmintonTwoOneEnabled?.()||false)?api.seeded(preview.seed):Math.random;schedule=badmintonPlanSchedule(players,R,wantedCourts,random);}catch(e){window.bmCenteredAlert(e.message);return false;}
  return true;
@@ -3664,7 +3685,7 @@ window.addEventListener('focus',updateSelectedCount);
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./service-worker.js?v=test-shuttle-v1-20261012').catch(console.error);
+    navigator.serviceWorker.register('./service-worker.js?v=offline-20261214').catch(console.error);
   });
 }
 </script>
@@ -3938,7 +3959,7 @@ const rotation=card('settings');const note=document.createElement('p');note.id='
  sections.settings.append(footer);
 
  const unplaced=[...panel.children].filter(el=>el!==heading&&el!==intro&&el!==nav&&el!==holder&&el.tagName!=='SCRIPT');unplaced.forEach(el=>{if(el.id==='cloudTestPanel')return;game.append(el)});
- function tabAllowed(key){const role=window.badmintonCloudRole?.();return ['overview','help'].includes(key)||(['admin','super_admin'].includes(role)&&(key!=='admins'||role==='super_admin'));}
+ function tabAllowed(key){if(window.badmintonOffline?.mode)return ['overview','help','settings','play','stats'].includes(key);const role=window.badmintonCloudRole?.();return ['overview','help'].includes(key)||(['admin','super_admin'].includes(role)&&(key!=='admins'||role==='super_admin'));}
  function show(key){if(!tabAllowed(key))key='overview';try{bmStorage.setItem('badmintonV14CurrentTab',key)}catch(e){}if(key==='play' && !playView.classList.contains('active') && typeof schedule!=='undefined' && schedule.length){resumeGame();return;}panel.classList.toggle('v14Playing',key==='play' && playView.classList.contains('active'));if(key==='help'&&helpPanel){helpPanel.style.display='block';helpPanel.classList.add('open');}if(key==='stats'){const p=document.getElementById('statsPanel');if(p){p.classList.add('open');p.style.display='block';}if(typeof renderStatistics==='function')renderStatistics();}if(key==='play'&&!playView.classList.contains('active')){emptyGame.style.display='block';emptyBack.style.display='block'}else{emptyGame.style.display='none';emptyBack.style.display='none'}nav.querySelectorAll('button').forEach(b=>{const active=b.dataset.tab===key;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active))});Object.entries(sections).forEach(([k,sec])=>sec.classList.toggle('active',k===key));setup.classList.toggle('v14Hidden',key!=='settings');requestAnimationFrame(()=>{window.scrollTo({top:0,left:0,behavior:'instant'});});}
  window.badmintonV14ShowTab=show;
  window.addEventListener('badminton:rotation-created',()=>show('play'));
@@ -3958,6 +3979,7 @@ const rotation=card('settings');const note=document.createElement('p');note.id='
   if(current&&!tabAllowed(current))show('overview');
  }
  window.addEventListener('badminton:auth-changed',updateAdminTab);
+ window.addEventListener('badminton:offline-changed',updateAdminTab);
  const observer=new MutationObserver(updateAdminTab);observer.observe(rolePanel,{attributes:true,attributeFilter:['style']});updateAdminTab();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
@@ -4559,7 +4581,7 @@ window.badmintonConfirmActiveGame=function(name){
  let collapsed=bmStorage.getItem(collapsedKey)==='true';
  let scores={};
  try{scores=JSON.parse(bmStorage.getItem(scoreKey)||'{}')||{}}catch(_){scores={}}
- function save(){bmStorage.setItem(scoreKey,JSON.stringify(scores))}
+ function save(){try{bmStorage.setItem(scoreKey,JSON.stringify(scores));}catch{window.badmintonOffline?.storageError();}}
  function matchKey(i){
    const c=schedule?.[currentRoundIndex]?.courts?.[i];
    if(!c)return null;
@@ -4581,7 +4603,8 @@ window.badmintonConfirmActiveGame=function(name){
    document.querySelectorAll('#bigCourts .threeDStage').forEach((stage,i)=>{
      const c=schedule[currentRoundIndex].courts[i],key=matchKey(i);
      if(!c||!key)return;
-     const val=scores[key]||[0,0];
+     const local=window.badmintonOffline?.score(currentRoundIndex+1,i+1);
+     const val=local?[local.red,local.blue]:scores[key]||[0,0];
      const el=document.createElement('div');
      el.className='bmScoreLayer'+(collapsed?' isCollapsed':'');
      el.dataset.court=String(i);
@@ -4594,7 +4617,8 @@ window.badmintonConfirmActiveGame=function(name){
        const b=event.target.closest('[data-team][data-delta]');
        if(!b||window.badmintonGameReadOnly?.())return;
        const team=Number(b.dataset.team),delta=Number(b.dataset.delta);
-       const old=scores[key]||[0,0];
+       const local=window.badmintonOffline?.score(currentRoundIndex+1,i+1);
+       const old=local?[local.red,local.blue]:scores[key]||[0,0];
        old[team]=Math.max(0,old[team]+delta);scores[key]=old;save();render();publishScores();
      });
      el.querySelectorAll('[data-team]').forEach(button=>button.disabled=!!window.badmintonGameReadOnly?.());
@@ -4626,12 +4650,14 @@ window.badmintonConfirmActiveGame=function(name){
   const session=window.badmintonScoreSession?.();if(!session)return;
   const round=currentRoundIndex+1;
   const values={};(schedule[currentRoundIndex]?.courts||[]).forEach((c,i)=>{const pair=scores[matchKey(i)]||[0,0];values[i+1]={red:pair[0],blue:pair[1]};});
+  if(window.badmintonOffline?.mode){window.badmintonOffline.scoresEdited(round,values,enabled);return;}
   const payload={p_session_id:session,p_round_number:round,p_enabled:enabled,p_scores:values};
   window.badmintonSyncStatus('scores','⏳ Sparar poäng …');
   pendingScores.set(session+':'+round,payload);
   clearTimeout(scoreSaveTimer);scoreSaveTimer=setTimeout(()=>{void flushScores();},150);
  }
  window.badmintonLoadScores=async function(){
+  if(window.badmintonOffline?.mode){render();return;}
   if(window.badmintonGameReadOnly?.())return;
   const session=window.badmintonScoreSession?.();if(!session)return;
   const round=currentRoundIndex,revision=scoreRevision;
@@ -4639,6 +4665,7 @@ window.badmintonConfirmActiveGame=function(name){
   try{const rows=await window.badmintonCloudRequest('/rest/v1/rpc/get_badminton_admin_scores',{method:'POST',body:JSON.stringify({p_session_id:session,p_round_number:round+1})});
    if(session!==window.badmintonScoreSession?.()||round!==currentRoundIndex||revision!==scoreRevision)return;
    if(!Array.isArray(rows))throw Error('Oväntat poängsvar');
+   window.badmintonOffline?.baseline(session,round+1,rows);
    if(bmStorage.getItem(enabledKey)===null&&rows.length){enabled=rows.some(r=>r.enabled);bmStorage.setItem(enabledKey,String(enabled));}
    (schedule[round]?.courts||[]).forEach((court,i)=>{const key=matchKey(i);if(key)scores[key]=[0,0];});
    const visibilityNeedsSave=(enabled&&rows.length!==(schedule[round]?.courts||[]).length)||rows.some(r=>!!r.enabled!==enabled);
@@ -5080,6 +5107,12 @@ html.bmTextOnlyPlayers #gameView#gameView .threeDStage.bmCompactScoreCourt .thre
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
+<style id="offline-mode-css">
+#bmOfflineBanner{padding:10px 14px;border:2px solid #e8ad42;background:#3c2b10;color:#fff4d5;border-radius:10px;margin-bottom:12px}
+#bmOfflinePanel p{line-height:1.55;overflow-wrap:anywhere}#bmOfflineGames>p{padding:10px;border:1px solid #47627b;border-radius:10px}
+html.bmOfflineMode #liveSharePanel,html.bmOfflineMode #cloudAdminPanel,html.bmOfflineMode #v14-admins,html.bmOfflineMode #v14-live{display:none!important}
+html.bmOfflineMode #cloudLoadGroups,html.bmOfflineMode #cloudGroupSelect,html.bmOfflineMode #cloudImportRotation,html.bmOfflineMode #cloudResumeSession,html.bmOfflineMode #cloudLoadPlayers,html.bmOfflineMode #bmAddExistingPlayers,html.bmOfflineMode #cloudGroupStats,html.bmOfflineMode #bmStatsGroup,html.bmOfflineMode #cloudStats,html.bmOfflineMode #bmDeleteStatistics,html.bmOfflineMode #bmStatsLoadGroups,html.bmOfflineMode #bmStatsPeriod,html.bmOfflineMode #bmServerStatsStatus{display:none!important}
+</style>
 </body>
 </html>
 
