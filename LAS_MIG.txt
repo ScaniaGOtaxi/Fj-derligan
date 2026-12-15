@@ -1,9 +1,11 @@
-Badminton App – produktion 30 oktober 2026
+Badminton App – produktion med offlineläge
 
-Packa upp ZIP-filen. Ladda upp hela mappen som innehåller index.html via Netlify > Deploys på bollspel.netlify.app.
-Ingen byggprocess krävs. Denna fil publicerar inte appen automatiskt.
+Packa upp ZIP-filen och dra hela mappen som innehåller index.html till Netlify > bollspel > Deploys. Ingen byggprocess behövs. Paketet publicerar inte appen automatiskt.
 
-Innehåller gemensam rotationsalgoritm för PÅ/AV, nya partners före nya motståndare, 2 mot 1 när tillåtet, automatiskt rundförslag och kompakt poängpanel i liggande mobilformat. Hjälpen är uppdaterad.
+Öppna https://bollspel.netlify.app/ med internet. Ladda om sidan efter uppdateringen. Under Admin ska rutan bli grön: KLAR FÖR OFFLINE. Hämta gruppens spelare online på varje enhet. Välj Spela lokalt / offline och använd den sparade gruppen innan nätet kopplas från.
 
-Samma Supabase-databas och konton används. Ingen ny SQL krävs om befintliga gruppfunktioner redan är installerade. E-postinställningar och Edge Function hanteras separat i Supabase. Inga servernycklar ingår.
-Äldre appversioner kan visa 2 mot 1 felaktigt. Ladda om appen efter uppladdningen.
+Rotation, poäng, rundor och avslutade lokala spel sparas på samma enhet. Avslutade gruppspel kan synkas med samma verifierade Admin-konto när internet fungerar. Lokala namn utan grupp stannar lokalt. Live/QR och molnstatistik kräver internet. Exportera en säkerhetskopia innan webbläsardata rensas. Backup-import finns ännu inte i appen.
+
+Inkluderar gemensam rotationslogik, 2 mot 1, liggande poängpanel, röd/grön offline-status och dolt Netlify-märke. Tidigare produktionsnamespace behålls så att sparade inställningar och inloggning finns kvar på samma webbplats.
+
+Ingen ny SQL behövs med de befintliga grupp- och poängfunktionerna installerade i Supabase. Samma databas används. Vid synkfel eller upptäckt konflikt behålls den lokala kopian. Använd en poängansvarig enhet per spel.
